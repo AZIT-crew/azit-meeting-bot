@@ -4,6 +4,7 @@ import { DiscordAudioSource } from './adapters/discord/DiscordAudioSource.js';
 import { RETRY_HINT } from './adapters/discord/commands.js';
 import { DiscordNotifier } from './adapters/discord/DiscordNotifier.js';
 import type { AudioSource, MeetingRecord, Notifier } from './core/types.js';
+import { KeepAwake } from './infra/keepAwake.js';
 import { MeetingJobs } from './infra/meetingJobs.js';
 import { MeetingStore } from './infra/meetingStore.js';
 import { createProcessor } from './wiring.js';
@@ -12,7 +13,8 @@ const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBit
 const store = new MeetingStore(config.recording.dataDir);
 const notifier: Notifier = new DiscordNotifier(client);
 const processor = pipelineEnabled ? createProcessor(notifier, RETRY_HINT) : undefined;
-const jobs = new MeetingJobs(store, processor && ((dir, record) => processor.process(dir, record)));
+const awake = new KeepAwake();
+const jobs = new MeetingJobs(store, processor && ((dir, record) => processor.process(dir, record)), awake.acquire);
 
 // ── 수집/알림 어댑터: Slack 으로 옮기면 source 와 notifier 만 바뀐다 ──
 const source: AudioSource = new DiscordAudioSource(client, store, {
@@ -21,6 +23,7 @@ const source: AudioSource = new DiscordAudioSource(client, store, {
   minUtteranceMs: config.recording.minUtteranceMs,
   maxMeetingMinutes: config.recording.maxMeetingMinutes,
   retryLatest: (recordingIds) => jobs.retryLatest(recordingIds),
+  keepAwake: awake.acquire,
 });
 
 source.on('meetingEnded', (dir, record) => {

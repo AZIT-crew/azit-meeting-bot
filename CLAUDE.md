@@ -28,7 +28,7 @@ Discord 음성 회의(한국어, 평균 1시간, 5명)를 자동으로 녹음해
 ```
 src/core/        types.ts, MeetingProcessor.ts, transcript.ts
 src/adapters/    discord/ openai/ anthropic/ notion/ whisper/ claude-code/
-src/infra/       wav.ts(48k→16k mono WAV), meetingStore.ts, async.ts(retry, mapLimit), runCommand.ts(외부 프로그램 실행), meetingJobs.ts(중복 처리 방지·재처리)
+src/infra/       wav.ts(48k→16k mono WAV), meetingStore.ts, async.ts(retry, mapLimit), runCommand.ts(외부 프로그램 실행), meetingJobs.ts(중복 처리 방지·재처리), utteranceSplitter.ts(긴 발화 분할), keepAwake.ts(Mac 잠자기 방지)
 src/cli/         reprocess.ts
 data/meetings/<id>/  manifest.json, audio/*.wav, transcript.json, summary.json, result.json
 ```
@@ -39,7 +39,7 @@ data/meetings/<id>/  manifest.json, audio/*.wav, transcript.json, summary.json, 
 - `npm run reprocess -- data/meetings/<id> [--force]`
 
 ## 현재 상태
-- 타입체크·단위 테스트 21개 통과 (WAV 변환, opus 디코딩, 환각 필터, 병합, Notion 분할, 파이프라인 캐시/실패, 로컬 어댑터, 표기 교정, 무음 제외, 재처리)
+- 타입체크·단위 테스트 28개 통과 (WAV 변환, opus 디코딩, 환각 필터, 병합, Notion 분할, 파이프라인 캐시/실패, 로컬 어댑터, 표기 교정, 무음 제외, 재처리, 긴 발화 분할, 잠자기 방지, 요약 잘림)
 - Discord 음성 수신: 1명 녹음은 확인(2026-12-13). **여러 명 동시 발화와 1시간 연결 유지는 아직 검증 안 됨** ← 최우선 과제
 - 로컬 Whisper → Claude Code → Notion 저장은 실제 녹음으로 확인(2026-12-13). OpenAI STT → Claude API → Notion 도 같은 녹음으로 확인
 

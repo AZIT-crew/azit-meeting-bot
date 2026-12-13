@@ -31,19 +31,18 @@ export class MeetingProcessor {
   constructor(private readonly deps: MeetingProcessorDeps) {}
 
   async process(dir: string, record: MeetingRecord, opts: { force?: boolean } = {}): Promise<string | undefined> {
-    const { notifier } = this.deps;
     try {
       const existing = opts.force ? undefined : await readJson<{ url: string }>(dir, 'result.json');
       if (existing) {
-        await notifier.notify(record.notifyTarget, `✅ 이미 작성된 회의록입니다: ${existing.url}`);
+        await this.notify(record.notifyTarget, `✅ 이미 작성된 회의록입니다: ${existing.url}`);
         return existing.url;
       }
 
-      await notifier.notify(record.notifyTarget, `⏳ 회의록 작성 중… (발화 ${record.utterances.length}개)`);
+      await this.notify(record.notifyTarget, `⏳ 회의록 작성 중… (발화 ${record.utterances.length}개)`);
 
       const transcript = await this.cached(dir, 'transcript.json', opts.force, () => this.transcribe(dir, record));
       if (transcript.length === 0) {
-        await notifier.notify(record.notifyTarget, '⚠️ 인식된 발화가 없어 회의록을 만들지 않았습니다.');
+        await this.notify(record.notifyTarget, '⚠️ 인식된 발화가 없어 회의록을 만들지 않았습니다.');
         return undefined;
       }
 
@@ -54,17 +53,24 @@ export class MeetingProcessor {
       const url = await withRetry(() => this.deps.repository.save({ record, summary, transcript }), 'notion save');
       await writeFile(path.join(dir, 'result.json'), JSON.stringify({ url }, null, 2));
 
-      await notifier.notify(record.notifyTarget, completionMessage(summary, url));
+      await this.notify(record.notifyTarget, completionMessage(summary, url));
       return url;
     } catch (err) {
       console.error(`[processor] ${record.id} 실패`, err);
-      await notifier
-        .notify(
-          record.notifyTarget,
-          `❌ 회의록 작성 실패: ${(err as Error).message}\n녹음은 보존되어 있습니다. ${this.deps.retryHint ?? `서버에서 \`npm run reprocess -- ${dir}\` 로 다시 시도할 수 있습니다.`}`,
-        )
-        .catch(() => {});
+      await this.notify(
+        record.notifyTarget,
+        `❌ 회의록 작성 실패: ${(err as Error).message}\n녹음은 보존되어 있습니다. ${this.deps.retryHint ?? `서버에서 \`npm run reprocess -- ${dir}\` 로 다시 시도할 수 있습니다.`}`,
+      );
       throw err;
+    }
+  }
+
+  /** 알림은 부가 기능이다. 채널 권한 등으로 실패해도 회의록 작성은 계속한다 */
+  private async notify(target: string, message: string): Promise<void> {
+    try {
+      await this.deps.notifier.notify(target, message);
+    } catch (err) {
+      console.warn(`[processor] 알림 실패 (${(err as Error).message}): ${message.split('\n')[0]}`);
     }
   }
 

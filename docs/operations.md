@@ -32,7 +32,9 @@ npm run reprocess -- data/meetings/<회의 ID> [--force]
 | 끄기 | `launchctl bootout gui/$(id -u)/local.meeting-bot` |
 | 로그 | `tail -f ~/Library/Logs/meeting-bot.log` |
 
-- 회의 중에는 재시작하지 마세요. Mac이 잠들면 봇도 멈춥니다.
+- 회의 중에는 재시작하지 마세요.
+- 녹음과 회의록 작성 중에는 Mac이 자동으로 잠들지 않습니다. 덮개를 닫으면 잠들 수 있으니 열어 두세요.
+- 평소에 Mac이 잠들어 있으면 봇이 명령에 응답하지 않습니다.
 - Node 버전을 바꾸면 plist 안의 node 경로도 바꿔야 합니다.
 
 ## 데이터 보관

@@ -16,15 +16,21 @@ export class MeetingJobs {
     private readonly store: MeetingStore,
     /** 없으면 녹음 전용 모드 */
     private readonly process?: (dir: string, record: MeetingRecord) => Promise<unknown>,
+    /** 처리하는 동안 컴퓨터가 잠들지 않게 한다 */
+    private readonly keepAwake: () => () => void = () => () => {},
   ) {}
 
   /** 처리를 시작하고 바로 돌아온다. 실패 알림은 process 가 보낸다. 이미 처리 중이면 false */
   start(dir: string, record: MeetingRecord): boolean {
     if (!this.process || this.running.has(record.id)) return false;
     this.running.add(record.id);
+    const release = this.keepAwake();
     void this.process(dir, record)
       .catch(() => {})
-      .finally(() => this.running.delete(record.id));
+      .finally(() => {
+        this.running.delete(record.id);
+        release();
+      });
     return true;
   }
 

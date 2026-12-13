@@ -1,9 +1,13 @@
+/** 다시 해도 결과가 같은 실패. withRetry 가 재시도하지 않는다 */
+export class PermanentError extends Error {}
+
 export async function withRetry<T>(fn: () => Promise<T>, label: string, attempts = 3, baseDelayMs = 1000): Promise<T> {
   let lastErr: unknown;
   for (let i = 0; i < attempts; i++) {
     try {
       return await fn();
     } catch (err) {
+      if (err instanceof PermanentError) throw err;
       lastErr = err;
       if (i < attempts - 1) {
         const delay = baseDelayMs * 2 ** i;

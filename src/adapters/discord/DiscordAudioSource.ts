@@ -22,6 +22,7 @@ import prism from 'prism-media';
 import type { AudioSource, AudioSourceEvents, MeetingRecord, Participant, Utterance } from '../../core/types.js';
 import type { RetryResult } from '../../infra/meetingJobs.js';
 import { MeetingStore } from '../../infra/meetingStore.js';
+import { UtteranceSplitter } from '../../infra/utteranceSplitter.js';
 import { downsample48kTo16k, pcm16kDurationMs, toWav16k } from '../../infra/wav.js';
 import { registerCommands } from './commands.js';
 
@@ -34,6 +35,8 @@ export interface DiscordAudioSourceOptions {
   maxMeetingMinutes: number;
   /** /회의록 재처리. 지금 녹음 중인 회의 ID 를 넘겨 제외시킨다 */
   retryLatest: (recordingIds: ReadonlySet<string>) => Promise<RetryResult>;
+  /** 녹음하는 동안 컴퓨터가 잠들지 않게 한다. 해제 함수를 돌려준다 */
+  keepAwake: () => () => void;
 }
 
 interface Session {
@@ -51,6 +54,7 @@ interface Session {
   participants: Map<string, Participant>;
   maxTimer: NodeJS.Timeout;
   stopping: boolean;
+  releaseAwake: () => void;
 }
 
 /**
@@ -157,6 +161,7 @@ export class DiscordAudioSource extends EventEmitter implements AudioSource {
         this.opts.maxMeetingMinutes * 60_000,
       ),
       stopping: false,
+      releaseAwake: this.opts.keepAwake(),
     };
     this.sessions.set(channel.guild.id, session);
 
@@ -212,29 +217,31 @@ export class DiscordAudioSource extends EventEmitter implements AudioSource {
     const member = channel.guild.members.cache.get(userId);
     if (member?.user.bot) return;
 
-    const startMs = Date.now() - session.startedAtMs;
     const opusStream = session.connection.receiver.subscribe(userId, {
       end: { behavior: EndBehaviorType.AfterSilence, duration: this.opts.silenceMs },
     });
     session.active.set(userId, opusStream);
 
     const decoder = new prism.opus.Decoder({ rate: 48000, channels: 1, frameSize: 960 });
-    const chunks: Buffer[] = [];
+    const save = (pcm48k: Buffer, startMs: number) => {
+      const job = this.saveUtterance(session, userId, member, startMs, pcm48k)
+        .catch((err) => console.error('[discord] utterance save failed', err))
+        .finally(() => session.pending.delete(job));
+      session.pending.add(job);
+    };
+    const splitter = new UtteranceSplitter(save, () => Date.now() - session.startedAtMs);
     let finalized = false;
 
     const finalize = () => {
       if (finalized) return;
       finalized = true;
+      splitter.flush();
       session.active.delete(userId);
-      const job = this.saveUtterance(session, userId, member, startMs, Buffer.concat(chunks))
-        .catch((err) => console.error('[discord] utterance save failed', err))
-        .finally(() => session.pending.delete(job));
-      session.pending.add(job);
     };
 
     opusStream.on('error', (err) => console.warn(`[discord] receive error (${userId})`, err.message));
     decoder.on('error', (err) => console.warn(`[discord] decode error (${userId})`, err.message));
-    decoder.on('data', (c: Buffer) => chunks.push(c));
+    decoder.on('data', (c: Buffer) => splitter.push(c));
     decoder.on('end', finalize);
     decoder.on('close', finalize);
     opusStream.pipe(decoder);
@@ -310,6 +317,7 @@ export class DiscordAudioSource extends EventEmitter implements AudioSource {
       this.emit('meetingEnded', session.dir, record);
     } finally {
       this.sessions.delete(session.guildId);
+      session.releaseAwake();
     }
     return record;
   }
