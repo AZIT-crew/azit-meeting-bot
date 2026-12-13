@@ -24,13 +24,13 @@ npm run reprocess -- data/meetings/<회의 ID> [--force]
 
 ## macOS 자동 실행
 
-`~/Library/LaunchAgents/local.meeting-minutes-bot.plist`를 만들어 둔 Mac에서는 로그인할 때 봇이 켜집니다. 이 파일은 저장소에 없습니다.
+`~/Library/LaunchAgents/local.meeting-bot.plist`를 만들어 둔 Mac에서는 로그인할 때 봇이 켜집니다. 이 파일은 저장소에 없습니다.
 
 | 할 일 | 명령 |
 |---|---|
-| 재시작 | `launchctl kickstart -k gui/$(id -u)/local.meeting-minutes-bot` |
-| 끄기 | `launchctl bootout gui/$(id -u)/local.meeting-minutes-bot` |
-| 로그 | `tail -f ~/Library/Logs/meeting-minutes-bot.log` |
+| 재시작 | `launchctl kickstart -k gui/$(id -u)/local.meeting-bot` |
+| 끄기 | `launchctl bootout gui/$(id -u)/local.meeting-bot` |
+| 로그 | `tail -f ~/Library/Logs/meeting-bot.log` |
 
 - 회의 중에는 재시작하지 마세요. Mac이 잠들면 봇도 멈춥니다.
 - Node 버전을 바꾸면 plist 안의 node 경로도 바꿔야 합니다.
