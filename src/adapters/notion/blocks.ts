@@ -1,6 +1,6 @@
 import type { BlockObjectRequest } from '@notionhq/client';
 import { formatTimestamp } from '../../core/transcript.js';
-import type { MeetingSummary, TranscriptSegment } from '../../core/types.js';
+import type { MeetingSummary, Quote, TranscriptSegment } from '../../core/types.js';
 
 /** Notion rich_text 한 덩어리 최대 2000자 */
 export const RICH_TEXT_LIMIT = 2000;
@@ -24,11 +24,26 @@ const rt = (content: string) => chunkText(content).map((c) => ({ type: 'text' as
 
 const h2 = (text: string): BlockObjectRequest => ({ type: 'heading_2', heading_2: { rich_text: rt(text) } });
 const h3 = (text: string): BlockObjectRequest => ({ type: 'heading_3', heading_3: { rich_text: rt(text) } });
-const bullet = (text: string): BlockObjectRequest => ({
-  type: 'bulleted_list_item',
-  bulleted_list_item: { rich_text: rt(text) },
+/** 근거 발언: 회색 인용 블록 `한유진 · 00:12:34  "…"` */
+const quoteBlock = (q: Quote) => ({
+  type: 'quote' as const,
+  quote: {
+    rich_text: [
+      { type: 'text' as const, text: { content: `${q.speaker} · ${formatTimestamp(q.startMs ?? 0)}  ` }, annotations: { color: 'gray' as const } },
+      ...rt(`"${q.text}"`),
+    ],
+  },
 });
-const todo = (text: string): BlockObjectRequest => ({ type: 'to_do', to_do: { rich_text: rt(text), checked: false } });
+const children = (quotes: Quote[] | undefined) => (quotes?.length ? { children: quotes.map(quoteBlock) } : {});
+
+const bullet = (text: string, quotes?: Quote[]): BlockObjectRequest => ({
+  type: 'bulleted_list_item',
+  bulleted_list_item: { rich_text: rt(text), ...children(quotes) },
+});
+const todo = (text: string, quotes?: Quote[]): BlockObjectRequest => ({
+  type: 'to_do',
+  to_do: { rich_text: rt(text), checked: false, ...children(quotes) },
+});
 const paragraph = (text: string): BlockObjectRequest => ({ type: 'paragraph', paragraph: { rich_text: rt(text) } });
 const none = (): BlockObjectRequest => paragraph('(없음)');
 
@@ -40,14 +55,15 @@ export function summaryBlocks(summary: MeetingSummary): BlockObjectRequest[] {
     type: 'callout',
     callout: { rich_text: rt(summary.tldr.join('\n') || '(요약 없음)'), icon: { type: 'emoji', emoji: '📝' } },
   });
+  blocks.push(paragraph('항목 아래 회색 인용은 실제 발언입니다. 전체 대사는 맨 아래 "전체 전사본"을 펼쳐 보세요.'));
 
   blocks.push(h2('✅ 결정사항'));
-  blocks.push(...(summary.decisions.length ? summary.decisions.map(bullet) : [none()]));
+  blocks.push(...(summary.decisions.length ? summary.decisions.map((d) => bullet(d.text, d.quotes)) : [none()]));
 
   blocks.push(h2('📌 액션 아이템'));
   blocks.push(
     ...(summary.actionItems.length
-      ? summary.actionItems.map((a) => todo(`${a.task} — ${a.owner ?? '담당 미정'}${a.due ? ` (기한: ${a.due})` : ''}`))
+      ? summary.actionItems.map((a) => todo(`${a.task} — ${a.owner ?? '담당 미정'}${a.due ? ` (기한: ${a.due})` : ''}`, a.quotes))
       : [none()]),
   );
 
@@ -55,11 +71,12 @@ export function summaryBlocks(summary: MeetingSummary): BlockObjectRequest[] {
   if (summary.discussions.length === 0) blocks.push(none());
   for (const d of summary.discussions) {
     blocks.push(h3(d.topic));
-    blocks.push(...d.points.map(bullet));
+    blocks.push(...d.points.map((p) => bullet(p)));
+    blocks.push(...(d.quotes ?? []).map(quoteBlock));
   }
 
   blocks.push(h2('❓ 미결 이슈'));
-  blocks.push(...(summary.openIssues.length ? summary.openIssues.map(bullet) : [none()]));
+  blocks.push(...(summary.openIssues.length ? summary.openIssues.map((t) => bullet(t)) : [none()]));
 
   return blocks;
 }

@@ -70,17 +70,26 @@ export interface Transcriber {
   transcribe(wavPath: string): Promise<string>;
 }
 
+/** 요약 항목의 근거가 되는 실제 발언. 전사본에서 확인된 것만 남긴다 */
+export interface Quote {
+  speaker: string;
+  text: string;
+  /** 전사본에서 찾은 발언의 시각 (회의 시작 기준 ms). 확인 전에는 없다 */
+  startMs?: number;
+}
+
 export interface ActionItem {
   owner: string | null;
   task: string;
   due: string | null;
+  quotes?: Quote[];
 }
 
 export interface MeetingSummary {
   title: string;
   tldr: string[];
-  discussions: { topic: string; points: string[] }[];
-  decisions: string[];
+  discussions: { topic: string; points: string[]; quotes?: Quote[] }[];
+  decisions: { text: string; quotes?: Quote[] }[];
   actionItems: ActionItem[];
   openIssues: string[];
 }

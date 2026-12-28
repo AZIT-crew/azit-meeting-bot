@@ -9,9 +9,14 @@ export interface RunOptions {
 /** 외부 프로그램에 넘길 환경변수. 봇 토큰·API 키가 새지 않도록 필요한 것만 허용한다 */
 const ENV_ALLOWLIST = ['PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'TMPDIR', 'LANG', 'LC_ALL'];
 
+/** 외부 프로그램용 환경변수 (허용 목록만) */
+export function safeEnv(): NodeJS.ProcessEnv {
+  return Object.fromEntries(ENV_ALLOWLIST.flatMap((k) => (process.env[k] ? [[k, process.env[k]]] : [])));
+}
+
 /** 셸을 거치지 않고 외부 프로그램을 실행해 stdout 을 돌려준다. 실패하면 stderr 끝부분을 담아 throw */
 export function runCommand(bin: string, args: string[], opts: RunOptions): Promise<string> {
-  const env = Object.fromEntries(ENV_ALLOWLIST.flatMap((k) => (process.env[k] ? [[k, process.env[k]]] : [])));
+  const env = safeEnv();
   return new Promise((resolve, reject) => {
     const child = spawn(bin, args, { cwd: opts.cwd, env, timeout: opts.timeoutMs, killSignal: 'SIGKILL' });
     const out: Buffer[] = [];

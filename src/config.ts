@@ -42,6 +42,9 @@ export const config = {
   },
   whisper: {
     bin: optional('WHISPER_BIN') ?? 'whisper-cli',
+    serverBin: optional('WHISPER_SERVER_BIN') ?? 'whisper-server',
+    /** server: 회의록 작성 중에만 서버를 켜 모델을 한 번만 읽음 (빠름), cli: 발화마다 whisper-cli 실행 */
+    mode: oneOf('WHISPER_MODE', ['server', 'cli'], 'server'),
     modelPath: optional('WHISPER_MODEL_PATH') ?? path.join(homedir(), '.cache/whisper.cpp/ggml-large-v3-turbo.bin'),
   },
   claudeCode: {

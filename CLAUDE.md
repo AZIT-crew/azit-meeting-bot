@@ -11,8 +11,10 @@ Discord 음성 회의(한국어, 평균 1시간, 5명)를 자동으로 녹음해
 - 트리거: 슬래시 커맨드 `/minutes start|stop|retry` (ko: `/회의록 시작|종료|재처리`). 인원 기반 자동 참여는 의도치 않은 녹음 위험 때문에 쓰지 않음
 - STT: 발화 단위로 OpenAI STT 호출 (기본 `gpt-4o-transcribe`, `language: 'ko'`) 후 타임스탬프로 병합. 믹스 후 화자 분리 방식은 쓰지 않음
 - 요약: Claude (`claude-sonnet-5-5`), structured outputs(`output_config.format`)로 JSON 강제, 청킹 없이 한 번에
+- 로컬 Whisper 는 기본 `WHISPER_MODE=server`: 첫 전사 요청 때 whisper-server 를 켜고 30초간 요청이 없으면 끈다. 서버가 안 켜지면 whisper-cli 로 대신 전사
 - 무료 테스트용 대안: `STT_PROVIDER=whisper-local`(whisper.cpp), `SUMMARY_PROVIDER=claude-code`(`claude -p`, 구독 로그인). 기본값은 API 방식이며, 팀에서 쓸 때 요약은 API 키 방식을 쓴다
 - 저장: Notion API 2025-09-03 (DB ID → data source 자동 탐색). 새 페이지는 항상 `상태: 초안`
+- 요약 항목(결정·액션·논의)마다 근거 발언 1~2개를 인용. `core/quotes.ts` 가 전사본에 실제로 있는지 확인하고 없으면 뺀다
 - 알림: "완료 + 링크 + 액션 아이템 개수"만. 요약 본문은 채널에 올리지 않음
 - 처리: 프로세스 내부 비동기 + 단계별 JSON 캐시(transcript/summary/result). 외부 큐(BullMQ)는 규모가 커지면 도입
 - 원본 오디오는 `RETENTION_DAYS`(기본 14일) 후 자동 삭제
@@ -26,10 +28,11 @@ Discord 음성 회의(한국어, 평균 1시간, 5명)를 자동으로 녹음해
 
 ## 디렉터리
 ```
-src/core/        types.ts, MeetingProcessor.ts, transcript.ts
-src/adapters/    discord/ openai/ anthropic/ notion/ whisper/ claude-code/
+src/core/        types.ts, MeetingProcessor.ts, transcript.ts, quotes.ts(인용 검증)
+src/adapters/    discord/ openai/ anthropic/ notion/ whisper/(cli·server) claude-code/
 src/infra/       wav.ts(48k→16k mono WAV), meetingStore.ts, async.ts(retry, mapLimit), runCommand.ts(외부 프로그램 실행), meetingJobs.ts(중복 처리 방지·재처리), utteranceSplitter.ts(긴 발화 분할), keepAwake.ts(Mac 잠자기 방지)
 src/cli/         reprocess.ts
+scripts/         setup.sh(npm run setup), bot.sh(npm run bot: launchd 자동 실행 관리)
 data/meetings/<id>/  manifest.json, audio/*.wav, transcript.json, summary.json, result.json
 ```
 
@@ -39,8 +42,8 @@ data/meetings/<id>/  manifest.json, audio/*.wav, transcript.json, summary.json, 
 - `npm run reprocess -- data/meetings/<id> [--force]`
 
 ## 현재 상태
-- 타입체크·단위 테스트 28개 통과 (WAV 변환, opus 디코딩, 환각 필터, 병합, Notion 분할, 파이프라인 캐시/실패, 로컬 어댑터, 표기 교정, 무음 제외, 재처리, 긴 발화 분할, 잠자기 방지, 요약 잘림)
-- Discord 음성 수신: 1명 녹음은 확인(2026-12-13). **여러 명 동시 발화와 1시간 연결 유지는 아직 검증 안 됨** ← 최우선 과제
+- 타입체크·단위 테스트 31개 통과 (WAV 변환, opus 디코딩, 환각 필터, 병합, Notion 분할, 파이프라인 캐시/실패, 로컬 어댑터, 표기 교정, 무음 제외, 재처리, 긴 발화 분할, 잠자기 방지, 요약 잘림, Whisper 서버 수명 관리)
+- Discord 음성 수신: 4명, 48분 팀 회의 녹음 확인(2026-12-28). 사람별 분리·연결 유지 정상
 - 로컬 Whisper → Claude Code → Notion 저장은 실제 녹음으로 확인(2026-12-13). OpenAI STT → Claude API → Notion 도 같은 녹음으로 확인
 
 ## 다음 할 일

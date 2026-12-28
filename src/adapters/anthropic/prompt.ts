@@ -5,6 +5,19 @@ import type { MeetingRecord, TranscriptSegment } from '../../core/types.js';
 
 const nullableString = { type: ['string', 'null'] } as const;
 const stringArray = { type: 'array', items: { type: 'string' } } as const;
+const quotes = {
+  type: 'array',
+  description: '이 항목의 근거가 되는 실제 발언 1~2개. 전사본에서 그대로 복사',
+  items: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['speaker', 'text'],
+    properties: {
+      speaker: { type: 'string', description: '전사본 줄에 적힌 이름 그대로' },
+      text: { type: 'string', description: '전사본의 문장을 한 글자도 바꾸지 않고 복사 (80자 이내)' },
+    },
+  },
+} as const;
 
 /** structured outputs 용 스키마 — MeetingSummary 와 1:1 */
 export const SUMMARY_SCHEMA = {
@@ -19,18 +32,26 @@ export const SUMMARY_SCHEMA = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['topic', 'points'],
-        properties: { topic: { type: 'string' }, points: stringArray },
+        required: ['topic', 'points', 'quotes'],
+        properties: { topic: { type: 'string' }, points: stringArray, quotes },
       },
     },
-    decisions: stringArray,
+    decisions: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['text', 'quotes'],
+        properties: { text: { type: 'string' }, quotes },
+      },
+    },
     actionItems: {
       type: 'array',
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['owner', 'task', 'due'],
-        properties: { owner: nullableString, task: { type: 'string' }, due: nullableString },
+        required: ['owner', 'task', 'due', 'quotes'],
+        properties: { owner: nullableString, task: { type: 'string' }, due: nullableString, quotes },
       },
     },
     openIssues: stringArray,
@@ -46,7 +67,11 @@ export const SYSTEM_PROMPT = `당신은 한국어 회의록 작성자입니다. 
 - "결정사항"은 합의된 것만, 합의되지 않았거나 보류된 것은 "미결 이슈"에 넣으세요.
 - STT 오인식으로 보이는 단어는 문맥상 명백할 때만 바로잡으세요.
 - 잡담·인사·장비 점검 같은 대화는 요약에서 빼세요.
-- 문체는 간결한 개조식(~함, ~하기로 함)으로 쓰세요.`;
+- 문체는 간결한 개조식(~함, ~하기로 함)으로 쓰세요.
+- 결정사항·액션 아이템·논의 주제마다 근거가 되는 발언을 quotes 에 1~2개 넣으세요.
+  - 전사본의 문장을 고치거나 요약하지 말고 글자 그대로 복사하세요. 길면 한 문장만 잘라 쓰세요.
+  - speaker 는 그 발언 줄의 이름을 그대로 쓰세요.
+  - 근거로 삼을 만한 발언이 없으면 빈 배열로 두세요. 비슷한 말을 지어내지 마세요.`;
 
 export function buildUserContent(record: MeetingRecord, transcript: TranscriptSegment[]): string {
   const participants = record.participants.map((p) => p.name).join(', ');

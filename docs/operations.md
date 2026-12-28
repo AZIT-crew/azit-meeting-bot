@@ -22,20 +22,14 @@
 npm run reprocess -- data/meetings/<회의 ID> [--force]
 ```
 
-## macOS 자동 실행
+## 봇 켜고 끄기 (macOS)
 
-`~/Library/LaunchAgents/local.meeting-bot.plist`를 만들어 둔 Mac에서는 로그인할 때 봇이 켜집니다. 이 파일은 저장소에 없습니다.
+`npm run setup`에서 자동 실행을 켰다면 로그인할 때 봇이 켜집니다. 켜고 끄는 명령은 [README](../README.md#봇-켜고-끄기)에 있습니다.
 
-| 할 일 | 명령 |
-|---|---|
-| 재시작 | `launchctl kickstart -k gui/$(id -u)/local.meeting-bot` |
-| 끄기 | `launchctl bootout gui/$(id -u)/local.meeting-bot` |
-| 로그 | `tail -f ~/Library/Logs/meeting-bot.log` |
-
-- 회의 중에는 재시작하지 마세요.
 - 녹음과 회의록 작성 중에는 Mac이 자동으로 잠들지 않습니다. 덮개를 닫으면 잠들 수 있으니 열어 두세요.
 - 평소에 Mac이 잠들어 있으면 봇이 명령에 응답하지 않습니다.
-- Node 버전을 바꾸면 plist 안의 node 경로도 바꿔야 합니다.
+- Node 버전을 바꾸면 `npm run bot install`을 다시 실행하세요.
+- 로컬 Whisper는 회의록을 작성할 때만 서버를 켜고, 30초 동안 쓰지 않으면 끕니다. 문제가 있으면 `.env`에 `WHISPER_MODE=cli`를 넣어 발화마다 실행하는 방식으로 바꿀 수 있습니다.
 
 ## 데이터 보관
 

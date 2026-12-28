@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { summaryBlocks } from '../src/adapters/notion/blocks.js';
+import { normalizeSummary, verifyQuotes } from '../src/core/quotes.js';
+import type { MeetingSummary } from '../src/core/types.js';
+
+const transcript = [
+  { speakerName: '한유진', startMs: 754_000, endMs: 760_000, text: '표지, 본문, 아웃트로 3종으로 가죠. 그게 제일 깔끔해요.' },
+  { speakerName: '성수립', startMs: 800_000, endMs: 805_000, text: '저는 이번 주까지 브랜치 따서 해볼게요' },
+];
+const base: MeetingSummary = { title: 't', tldr: [], discussions: [], decisions: [], actionItems: [], openIssues: [] };
+
+test('인용: 띄어쓰기·문장부호만 다르면 인정하고 시각을 붙인다', () => {
+  const s = verifyQuotes(
+    { ...base, decisions: [{ text: '템플릿 3종', quotes: [{ speaker: '한유진', text: '표지 본문 아웃트로 3종으로 가죠' }] }] },
+    transcript,
+  );
+  assert.deepEqual(s.decisions[0]!.quotes, [{ speaker: '한유진', text: '표지 본문 아웃트로 3종으로 가죠', startMs: 754_000 }]);
+});
+
+test('인용: 바꿔 쓰거나 다른 사람 말로 붙인 발언은 뺀다', () => {
+  const s = verifyQuotes(
+    {
+      ...base,
+      actionItems: [{
+        owner: '성수립', task: '브랜치 개편', due: null,
+        quotes: [
+          { speaker: '성수립', text: '이번 주 안에 브랜치를 만들겠습니다' }, // 바꿔 씀
+          { speaker: '한유진', text: '이번 주까지 브랜치 따서 해볼게요' }, // 화자 틀림
+          { speaker: '성수립', text: '이번 주까지 브랜치 따서 해볼게요' }, // 정상
+        ],
+      }],
+    },
+    transcript,
+  );
+  assert.deepEqual(s.actionItems[0]!.quotes!.map((q) => q.speaker + q.startMs), ['성수립800000']);
+});
+
+test('인용: 예전 형식의 요약(결정사항 문자열)도 읽는다', () => {
+  const old = { ...base, decisions: ['배포는 수요일'] } as unknown as MeetingSummary;
+  assert.deepEqual(normalizeSummary(old).decisions, [{ text: '배포는 수요일', quotes: [] }]);
+});
+
+test('Notion: 근거 발언을 항목 아래 인용 블록으로 넣는다', () => {
+  const s = verifyQuotes(
+    { ...base, decisions: [{ text: '템플릿 3종', quotes: [{ speaker: '한유진', text: '표지, 본문, 아웃트로 3종으로 가죠' }] }] },
+    transcript,
+  );
+  const decision = summaryBlocks(s).find((b) => b.type === 'bulleted_list_item') as any;
+  const quote = decision.bulleted_list_item.children[0];
+  assert.equal(quote.type, 'quote');
+  assert.equal(quote.quote.rich_text.map((t: any) => t.text.content).join(''), '한유진 · 00:12:34  "표지, 본문, 아웃트로 3종으로 가죠"');
+});

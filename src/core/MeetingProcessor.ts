@@ -1,6 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { mapLimit, withRetry } from '../infra/async.js';
+import { normalizeSummary, verifyQuotes } from './quotes.js';
 import { isLikelyHallucination, mergeSegments } from './transcript.js';
 import type {
   MeetingRecord,
@@ -46,8 +47,10 @@ export class MeetingProcessor {
         return undefined;
       }
 
-      const summary = await this.cached(dir, 'summary.json', opts.force, () =>
-        withRetry(() => this.deps.summarizer.summarize({ record, transcript }), 'summarize'),
+      const summary = normalizeSummary(
+        await this.cached(dir, 'summary.json', opts.force, async () =>
+          verifyQuotes(await withRetry(() => this.deps.summarizer.summarize({ record, transcript }), 'summarize'), transcript),
+        ),
       );
 
       const url = await withRetry(() => this.deps.repository.save({ record, summary, transcript }), 'notion save');
