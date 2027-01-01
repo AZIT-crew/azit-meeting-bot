@@ -14,7 +14,7 @@ Discord 음성 회의(한국어, 평균 1시간, 5명)를 자동으로 녹음해
 - 로컬 Whisper 는 기본 `WHISPER_MODE=server`: 첫 전사 요청 때 whisper-server 를 켜고 30초간 요청이 없으면 끈다. 서버가 안 켜지면 whisper-cli 로 대신 전사
 - 무료 테스트용 대안: `STT_PROVIDER=whisper-local`(whisper.cpp), `SUMMARY_PROVIDER=claude-code`(`claude -p`, 구독 로그인). 기본값은 API 방식이며, 팀에서 쓸 때 요약은 API 키 방식을 쓴다
 - 저장: Notion API 2025-09-03 (DB ID → data source 자동 탐색). 새 페이지는 항상 `상태: 초안`
-- 요약 항목(결정·액션·논의)마다 근거 발언 1~2개를 인용. `core/quotes.ts` 가 전사본에 실제로 있는지 확인하고 없으면 뺀다
+- 요약 항목(결정·액션·논의)마다 핵심 근거 발언 1개(필요하면 2개)를 인용. 맞장구는 빼고, `core/quotes.ts` 가 전사본에 실제로 있는지·8자 이상인지·다른 항목과 겹치지 않는지 확인해 걸러 낸다
 - 알림: "완료 + 링크 + 액션 아이템 개수"만. 요약 본문은 채널에 올리지 않음
 - 처리: 프로세스 내부 비동기 + 단계별 JSON 캐시(transcript/summary/result). 외부 큐(BullMQ)는 규모가 커지면 도입
 - 원본 오디오는 `RETENTION_DAYS`(기본 14일) 후 자동 삭제
@@ -42,7 +42,7 @@ data/meetings/<id>/  manifest.json, audio/*.wav, transcript.json, summary.json, 
 - `npm run reprocess -- data/meetings/<id> [--force]`
 
 ## 현재 상태
-- 타입체크·단위 테스트 31개 통과 (WAV 변환, opus 디코딩, 환각 필터, 병합, Notion 분할, 파이프라인 캐시/실패, 로컬 어댑터, 표기 교정, 무음 제외, 재처리, 긴 발화 분할, 잠자기 방지, 요약 잘림, Whisper 서버 수명 관리)
+- 타입체크·단위 테스트 36개 통과 (WAV 변환, opus 디코딩, 환각 필터, 병합, Notion 분할, 파이프라인 캐시/실패, 로컬 어댑터, 표기 교정, 무음 제외, 재처리, 긴 발화 분할, 잠자기 방지, 요약 잘림, Whisper 서버 수명 관리)
 - Discord 음성 수신: 4명, 48분 팀 회의 녹음 확인(2026-12-28). 사람별 분리·연결 유지 정상
 - 로컬 Whisper → Claude Code → Notion 저장은 실제 녹음으로 확인(2026-12-13). OpenAI STT → Claude API → Notion 도 같은 녹음으로 확인
 
