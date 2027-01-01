@@ -34,16 +34,9 @@ const quoteBlock = (q: Quote) => ({
     ],
   },
 });
-const children = (quotes: Quote[] | undefined) => (quotes?.length ? { children: quotes.map(quoteBlock) } : {});
 
-const bullet = (text: string, quotes?: Quote[]): BlockObjectRequest => ({
-  type: 'bulleted_list_item',
-  bulleted_list_item: { rich_text: rt(text), ...children(quotes) },
-});
-const todo = (text: string, quotes?: Quote[]): BlockObjectRequest => ({
-  type: 'to_do',
-  to_do: { rich_text: rt(text), checked: false, ...children(quotes) },
-});
+const bullet = (text: string): BlockObjectRequest => ({ type: 'bulleted_list_item', bulleted_list_item: { rich_text: rt(text) } });
+const todo = (text: string): BlockObjectRequest => ({ type: 'to_do', to_do: { rich_text: rt(text), checked: false } });
 const paragraph = (text: string): BlockObjectRequest => ({ type: 'paragraph', paragraph: { rich_text: rt(text) } });
 const none = (): BlockObjectRequest => paragraph('(없음)');
 
@@ -55,15 +48,15 @@ export function summaryBlocks(summary: MeetingSummary): BlockObjectRequest[] {
     type: 'callout',
     callout: { rich_text: rt(summary.tldr.join('\n') || '(요약 없음)'), icon: { type: 'emoji', emoji: '📝' } },
   });
-  blocks.push(paragraph('항목 아래 회색 인용은 실제 발언입니다. 전체 대사는 맨 아래 "전체 전사본"을 펼쳐 보세요.'));
+  blocks.push(paragraph('논의 내용의 회색 인용은 실제 발언입니다. 전체 대사는 맨 아래 "전체 전사본"을 펼쳐 보세요.'));
 
   blocks.push(h2('✅ 결정사항'));
-  blocks.push(...(summary.decisions.length ? summary.decisions.map((d) => bullet(d.text, d.quotes)) : [none()]));
+  blocks.push(...(summary.decisions.length ? summary.decisions.map((d) => bullet(d.text)) : [none()]));
 
   blocks.push(h2('📌 액션 아이템'));
   blocks.push(
     ...(summary.actionItems.length
-      ? summary.actionItems.map((a) => todo(`${a.task} — ${a.owner ?? '담당 미정'}${a.due ? ` (기한: ${a.due})` : ''}`, a.quotes))
+      ? summary.actionItems.map((a) => todo(`${a.task} — ${a.owner ?? '담당 미정'}${a.due ? ` (기한: ${a.due})` : ''}`))
       : [none()]),
   );
 

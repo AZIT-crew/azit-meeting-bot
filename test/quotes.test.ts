@@ -56,13 +56,17 @@ test('인용: 예전 형식의 요약(결정사항 문자열)도 읽는다', () 
   assert.deepEqual(normalizeSummary(old).decisions, [{ text: '배포는 수요일', quotes: [] }]);
 });
 
-test('Notion: 근거 발언을 항목 아래 인용 블록으로 넣는다', () => {
+test('Notion: 근거 발언은 논의 내용에만 인용 블록으로 넣는다', () => {
+  const q = { speaker: '한유진', text: '표지, 본문, 아웃트로 3종으로 가죠' };
   const s = verifyQuotes(
-    { ...base, decisions: [{ text: '템플릿 3종', quotes: [{ speaker: '한유진', text: '표지, 본문, 아웃트로 3종으로 가죠' }] }] },
+    { ...base, discussions: [{ topic: '템플릿', points: ['3종 제안'], quotes: [q] }] },
     transcript,
   );
-  const decision = summaryBlocks(s).find((b) => b.type === 'bulleted_list_item') as any;
-  const quote = decision.bulleted_list_item.children[0];
-  assert.equal(quote.type, 'quote');
-  assert.equal(quote.quote.rich_text.map((t: any) => t.text.content).join(''), '한유진 · 00:12:34  "표지, 본문, 아웃트로 3종으로 가죠"');
+  // 예전 요약처럼 결정사항에 인용이 남아 있어도 페이지에는 넣지 않는다
+  const blocks = summaryBlocks({ ...s, decisions: [{ text: '템플릿 3종', quotes: s.discussions[0]!.quotes }] }) as any[];
+  const decision = blocks.find((b) => b.type === 'bulleted_list_item');
+  assert.equal(decision.bulleted_list_item.children, undefined);
+  const quotes = blocks.filter((b) => b.type === 'quote');
+  assert.equal(quotes.length, 1);
+  assert.equal(quotes[0].quote.rich_text.map((t: any) => t.text.content).join(''), '한유진 · 00:12:34  "표지, 본문, 아웃트로 3종으로 가죠"');
 });

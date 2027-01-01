@@ -41,8 +41,8 @@ export const SUMMARY_SCHEMA = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['text', 'quotes'],
-        properties: { text: { type: 'string' }, quotes },
+        required: ['text'],
+        properties: { text: { type: 'string' } },
       },
     },
     actionItems: {
@@ -50,8 +50,8 @@ export const SUMMARY_SCHEMA = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['owner', 'task', 'due', 'quotes'],
-        properties: { owner: nullableString, task: { type: 'string' }, due: nullableString, quotes },
+        required: ['owner', 'task', 'due'],
+        properties: { owner: nullableString, task: { type: 'string' }, due: nullableString },
       },
     },
     openIssues: stringArray,
@@ -68,10 +68,10 @@ export const SYSTEM_PROMPT = `당신은 한국어 회의록 작성자입니다. 
 - STT 오인식으로 보이는 단어는 문맥상 명백할 때만 바로잡으세요.
 - 잡담·인사·장비 점검 같은 대화는 요약에서 빼세요.
 - 문체는 간결한 개조식(~함, ~하기로 함)으로 쓰세요.
-- 결정사항·액션 아이템·논의 주제마다 근거가 되는 핵심 발언을 quotes 에 넣으세요. 기본은 1개, 서로 다른 내용을 보여 주는 발언이 꼭 필요할 때만 2개입니다.
+- 논의 주제마다 근거가 되는 핵심 발언을 quotes 에 넣으세요. 기본은 1개, 서로 다른 내용을 보여 주는 발언이 꼭 필요할 때만 2개입니다.
   - 제안·이유·결정·약속처럼 내용이 담긴 발언을 고르세요. 그 발언만 읽어도 항목이 왜 나왔는지 알 수 있어야 합니다.
   - 맞장구·단순 동의·짧은 반응("좋은 것 같아요", "네네", "오케이", "그렇죠")은 넣지 마세요.
-  - 같은 발언을 여러 항목에 반복해서 쓰지 마세요.
+  - 같은 발언을 여러 주제에 반복해서 쓰지 마세요.
   - 전사본의 문장을 고치거나 요약하지 말고 글자 그대로 복사하세요. 길면 한 문장만 잘라 쓰세요.
   - speaker 는 그 발언 줄의 이름을 그대로 쓰세요.
   - 근거로 삼을 만한 발언이 없으면 빈 배열로 두세요. 비슷한 말을 지어내지 마세요.`;

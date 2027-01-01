@@ -14,7 +14,7 @@ Discord 음성 회의(한국어, 평균 1시간, 5명)를 자동으로 녹음해
 - 로컬 Whisper 는 기본 `WHISPER_MODE=server`: 첫 전사 요청 때 whisper-server 를 켜고 30초간 요청이 없으면 끈다. 서버가 안 켜지면 whisper-cli 로 대신 전사
 - 무료 테스트용 대안: `STT_PROVIDER=whisper-local`(whisper.cpp), `SUMMARY_PROVIDER=claude-code`(`claude -p`, 구독 로그인). 기본값은 API 방식이며, 팀에서 쓸 때 요약은 API 키 방식을 쓴다
 - 저장: Notion API 2025-09-03 (DB ID → data source 자동 탐색). 새 페이지는 항상 `상태: 초안`
-- 요약 항목(결정·액션·논의)마다 핵심 근거 발언 1개(필요하면 2개)를 인용. 맞장구는 빼고, `core/quotes.ts` 가 전사본에 실제로 있는지·8자 이상인지·다른 항목과 겹치지 않는지 확인해 걸러 낸다
+- 논의 주제마다 핵심 근거 발언 1개(필요하면 2개)를 인용(결정·액션에는 넣지 않음). 맞장구는 빼고, `core/quotes.ts` 가 전사본에 실제로 있는지·8자 이상인지·다른 항목과 겹치지 않는지 확인해 걸러 낸다
 - 알림: "완료 + 링크 + 액션 아이템 개수"만. 요약 본문은 채널에 올리지 않음
 - 처리: 프로세스 내부 비동기 + 단계별 JSON 캐시(transcript/summary/result). 외부 큐(BullMQ)는 규모가 커지면 도입
 - 원본 오디오는 `RETENTION_DAYS`(기본 14일) 후 자동 삭제
